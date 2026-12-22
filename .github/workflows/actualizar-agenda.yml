@@ -1,0 +1,104 @@
+name: Publicar agenda deportiva
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Demostración (datos ficticios) o programación real (requiere permiso)'
+        type: choice
+        options:
+          - demo
+          - live
+        default: demo
+        required: true
+  schedule:
+    - cron: '20 9,13,17,21 * * *'
+      timezone: 'Europe/Madrid'
+
+# Cada trabajo recibe solo los permisos que necesita.
+permissions:
+  contents: read
+
+concurrency:
+  group: agenda-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # No publicar desde ramas de prueba. Las ejecuciones automáticas se activan
+    # únicamente después de verificar los permisos de reutilización de la EPG.
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.EPG_AUTHORIZED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+    outputs:
+      status: ${{ steps.metadata.outputs.status }}
+    steps:
+      - name: Obtener archivos
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Generar agenda
+        env:
+          AGENDA_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
+          EPG_AUTHORIZED: ${{ vars.EPG_AUTHORIZED }}
+          EPG_URL: ${{ vars.EPG_URL }}
+        run: python3 build_site.py --mode "$AGENDA_MODE"
+      - name: Comprobar y resumir los datos reales
+        id: metadata
+        if: github.event_name != 'workflow_dispatch' || inputs.mode == 'live'
+        run: python3 publication_status.py inspect public/agenda.json
+      - name: Preparar publicación
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  record:
+    # Solo se registra una publicación real que se haya desplegado correctamente.
+    needs: [build, deploy]
+    if: needs.build.outputs.status != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Obtener la rama principal
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Registrar publicación verificada
+        env:
+          PUBLICATION_STATUS: ${{ needs.build.outputs.status }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          python3 publication_status.py record --output estado-agenda.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- estado-agenda.json
+          if git diff --cached --quiet; then
+            echo "El registro no ha cambiado."
+            exit 0
+          fi
+          git commit -m "Registrar publicación de agenda deportiva"
+          git pull --rebase origin "$DEFAULT_BRANCH"
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
