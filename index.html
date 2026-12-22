@@ -32,6 +32,52 @@
 #events{scroll-margin-top:16px}
 @media(max-width:640px){.now-section{padding:10px 11px 2px}.now-title,.upcoming-title{font-size:19px}.now-count{font-size:11px}.now-section .group-title{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.now-dot{animation:none}}
+
+/* Vista compacta horizontal: optimizada para TV Box y mando a distancia. */
+@media(min-width:600px) and (orientation:landscape){
+ .shell{max-width:1500px;padding-inline:24px}
+ .top .shell{height:42px}
+ .site-heading{font-size:16px}
+ .status{font-size:11px}
+ .hero{padding:12px 0 8px;align-items:center}
+ .hero>div{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;width:100%}
+ .hero h1{font-size:clamp(24px,2.6vw,32px);line-height:1.13;margin:0;letter-spacing:-.04em}
+ .hero p{font-size:11px;line-height:1.25}
+ .date-row{gap:7px;margin-bottom:8px;grid-template-columns:repeat(7,minmax(60px,1fr))}
+ .day{min-width:60px;padding:5px 5px;gap:2px;border-radius:9px}
+ .day span{font-size:10px}
+ .day strong{font-size:20px;line-height:1.04}
+ .day small{font-size:9px}
+ .summary{padding:0 0 6px}
+ .summary h2{font-size:14px}
+ .summary span{font-size:11px}
+ .notice{margin:4px 0 8px;padding:8px 10px;font-size:12px}
+ .now-section{padding:8px 11px 2px;margin-bottom:12px;border-radius:11px}
+ .now-heading{padding:0 0 6px}
+ .now-title{font-size:18px;gap:8px}
+ .now-dot{width:8px;height:8px}
+ .now-count{font-size:11px}
+ .now-section .sport-group{margin:0 0 6px}
+ .now-section .group-header{padding:5px 0 3px;margin:0 0 2px;gap:7px}
+ .now-section .group-title{font-size:14px}
+ .now-section .group-symbol{font-size:15px}
+ .upcoming-title{font-size:18px;margin:1px 0 6px}
+ .sport-group{margin:0 0 12px}
+ .group-header{padding:4px 0 4px;margin-bottom:5px;gap:8px}
+ .group-title{font-size:17px}
+ .group-symbol{font-size:18px}
+ .group-count{font-size:11px}
+ .event-list{border-radius:8px}
+ .event{grid-template-columns:66px minmax(0,1fr) minmax(110px,25%);gap:10px;padding:8px 11px}
+ .event-time{font-size:20px;gap:3px;grid-row:auto}
+ .event-time span{font-size:10px}
+ .event-title{font-size:15px;line-height:1.24}
+ .event .meta{font-size:11px;gap:4px;line-height:1.2}
+ .flag{font-size:9px}
+ .channel{font-size:10px;padding:4px 6px;line-height:1.2}
+ .channels{gap:4px;grid-column:auto;justify-content:flex-end}
+ .footer{margin-top:16px;padding-top:10px;font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -96,7 +142,7 @@ function groupBySport(target,events){
 }
 function render(){
  $("pageTitle").textContent=cap(dateLabel(selected,{weekday:"long",day:"numeric",month:"long"}));
- $("pageSubtitle").textContent=selected===today?"Emisiones en curso y próximas · Horario peninsular español":"Próximas emisiones · Horario peninsular español";
+ $("pageSubtitle").textContent="Horario peninsular español";
  dates();status();$("heading").textContent="Todos los deportes";
  const events=baseEvents().filter(e=>inDay(e,selected));
  const total=events.length;$("count").textContent=total+" "+(total===1?"emisión":"emisiones");
@@ -124,25 +170,43 @@ async function load(){
  catch{lastError=true;if(!data){try{let cached=JSON.parse(localStorage.getItem("m17agenda:v1"));if(valid(cached))data=cached}catch{}}}
  finally{fetching=false;render()}
 }
-// Mando: izquierda/derecha recorre fechas; abajo entra en la lista, donde
-// las flechas desplazan la página. Arriba desde el inicio vuelve al día activo.
+// Mando: las flechas desplazan la guía en pasos cortos, no saltan a la sección
+// siguiente. La fecha seleccionada conserva el foco al regresar arriba.
+function scrollStep(direction,repeat=false){
+ const step=Math.max(42,Math.min(84,Math.round(window.innerHeight*0.095)));
+ const reduce=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ try{window.scrollBy({top:direction*step,left:0,behavior:repeat||reduce?"auto":"smooth"})}catch{window.scrollBy(0,direction*step)}
+}
+function focusWithoutJump(el){
+ const x=window.scrollX,y=window.scrollY;
+ try{el.focus({preventScroll:true})}catch{el.focus()}
+ // Algunos WebView de Android ignoran preventScroll.
+ if(Math.abs(window.scrollY-y)>3||Math.abs(window.scrollX-x)>3)window.scrollTo(x,y);
+}
 document.addEventListener("keydown",ev=>{
  if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(ev.key))return;
  const active=document.activeElement,buttons=Array.from(document.querySelectorAll(".day")),list=$("events");
  const selectedButton=buttons.find(b=>b.dataset.day===selected)||buttons[0];
  if(active===list){
-   const listTop=window.scrollY+list.getBoundingClientRect().top;
-   if(ev.key==="ArrowUp"&&window.scrollY<=Math.max(150,listTop+24)){ev.preventDefault();selectedButton?.focus()}
+   if(ev.key==="ArrowUp"){
+      ev.preventDefault();
+      if(window.scrollY<=4){if(selectedButton)focusWithoutJump(selectedButton)}
+      else scrollStep(-1,ev.repeat);
+   }else if(ev.key==="ArrowDown"){
+      ev.preventDefault();scrollStep(1,ev.repeat);
+   }
    return;
  }
  const index=buttons.indexOf(active);
  if(index>=0){
-    if(ev.key==="ArrowDown"){ev.preventDefault();list.focus({preventScroll:true});list.scrollIntoView({block:"start"});return}
+    if(ev.key==="ArrowDown"){
+       ev.preventDefault();focusWithoutJump(list);scrollStep(1,ev.repeat);return;
+    }
     if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){
        ev.preventDefault();const step=ev.key==="ArrowLeft"?-1:1;
        buttons[Math.max(0,Math.min(buttons.length-1,index+step))]?.focus();
     }
- }else if(ev.key==="ArrowDown"){ev.preventDefault();selectedButton?.focus()}
+ }else if(ev.key==="ArrowDown"){ev.preventDefault();if(selectedButton)focusWithoutJump(selectedButton)}
 });
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();load()}});
 setInterval(()=>{const newToday=dayKey(Date.now());if(newToday!==today){if(selected===today||selected<newToday)selected=newToday;today=newToday;load()}else render()},60000);
