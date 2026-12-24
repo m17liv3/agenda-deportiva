@@ -1,8 +1,8 @@
 {
   "estado": "publicacion_correcta",
-  "actualizacion_epg": "2026-12-24T16:43:09.760750+01:00",
-  "registro_utc": "2026-12-24T15:43:42+00:00",
+  "actualizacion_epg": "2026-12-24T22:18:56.254822+01:00",
+  "registro_utc": "2026-12-24T21:19:27+00:00",
   "emisiones": 116,
-  "huella_sha256": "36817dfa615a88db80c1a9bad4428558ed66b9e0eba8c5c70fb1afd7216bb28e",
-  "ejecucion_github": "51617336656"
+  "huella_sha256": "e0b32f52a73534c6724d58860464abece0b981b9e773edc86a6213b99226a6a3",
+  "ejecucion_github": "51668767938"
 }
