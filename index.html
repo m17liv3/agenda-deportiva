@@ -131,7 +131,7 @@ function baseEvents(){const now=Date.now();return (data?.events||[]).filter(e=>!
 function eventRow(e){
  const ongoing=isOngoing(e);
  const row=make("article","event"+(ongoing?" onair":""));const time=make("div","event-time",clock(e.start));time.append(make("span","","hasta "+clock(e.end)));
- const info=make("div","info"),meta=make("div","meta");meta.append(make("span","sport-icon",icons[e.sport]||"🏅"),make("span","",e.sport+(e.competition?" · "+e.competition:"")));if(ongoing)meta.append(make("span","flag live-tag","En emisión"));else if(e.direct)meta.append(make("span","flag scheduled","Directo indicado"));if(e.repeat)meta.append(make("span","","Reposición indicada"));if(e.extra)meta.append(make("span","","Programa / previa"));info.append(meta,make("div","event-title",e.title));
+ const info=make("div","info"),meta=make("div","meta");meta.append(make("span","sport-icon",icons[e.sport]||"🏅"),make("span","",e.sport+(e.competition?" · "+e.competition:"")));if(ongoing)meta.append(make("span","flag live-tag","En emisión"));if(e.repeat)meta.append(make("span","","Reposición indicada"));if(e.extra)meta.append(make("span","","Programa / previa"));info.append(meta,make("div","event-title",e.title));
  const channels=make("div","channels");for(const ch of e.channels)channels.append(make("span","channel",ch));row.append(time,info,channels);return row;
 }
 function groupBySport(target,events){
@@ -211,6 +211,16 @@ document.addEventListener("keydown",ev=>{
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();load()}});
 setInterval(()=>{const newToday=dayKey(Date.now());if(newToday!==today){if(selected===today||selected<newToday)selected=newToday;today=newToday;load()}else render()},60000);
 setInterval(load,900000);
+
+// Contador agregado: una llamada por carga real de la agenda. No registra
+// datos personales, no contabiliza las llamadas de actualización de agenda.json.
+function registerAgendaVisit(){
+ if(demoMode || location.hostname!=="m17liv3.github.io" || !location.pathname.startsWith("/agenda-deportiva/"))return;
+ const endpoint="https://qjbnjhojwhcndcfjcyrc.supabase.co/rest/v1/rpc/m17_agenda_visit";
+ const publicKey="sb_publishable_HxThHPoZaGm8YgirIX4BQQ_1Sjs907O";
+ try{fetch(endpoint,{method:"POST",headers:{"apikey":publicKey,"Content-Type":"application/json"},body:"{}",keepalive:true,cache:"no-store",credentials:"omit"}).catch(()=>{})}catch{}
+}
+registerAgendaVisit();
 load();
 </script>
 </body></html>
